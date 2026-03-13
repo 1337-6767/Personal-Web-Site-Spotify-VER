@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jack Chang | 數位原住民 (Spotify 全面沉浸版)</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@700;800&family=Fira+Code:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/typed.js@2.1.0/dist/typed.umd.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.1/vanilla-tilt.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans:['Inter', 'sans-serif'], syne:['Syne', 'sans-serif'], mono:['Fira Code', 'monospace'] },
+                    colors: { 
+                        spotify: '#1DB954',
+                        'spotify-dark': '#121212',
+                        'spotify-gray': '#B3B3B3',
+                        'spotify-hover': '#1f1f1f'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            /* 導入 iOS 原生級絲滑曲線 */
+            --apple-ease: cubic-bezier(0.32, 0.72, 0, 1);
+            /* 專為靈動島打造的物理阻尼彈簧 */
+            --island-spring: cubic-bezier(0.34, 1.2, 0.64, 1);
+        }
+
+        body { background-color: #000000; color: white; overflow-x: hidden; cursor: none; }
+        ::selection { background-color: #1DB954; color: black; }
+        a, button,[class*="cursor-pointer"], .spotify-card { cursor: none !important; }
+
+        /* --- 1. Apple 級靈動島動畫深度優化 (修復變方Bug + 互動升級) --- */
+        #dynamic-island {
+            position: fixed;
+            bottom: 2.5rem; 
+            left: 50%;
+            transform: translateX(-50%) translateZ(0); 
+            width: 150px; 
+            height: 48px; 
+            /* 使用具體像素值 24px (48/2)，而非 9999px，讓過渡計算精準 */
+            border-radius: 24px; 
+            background: rgba(18, 18, 18, 0.85);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.08);
+            transition: width 0.7s var(--island-spring), height 0.7s var(--island-spring), border-radius 0.7s var(--island-spring), border-color 0.4s ease, background 0.4s ease, box-shadow 0.4s ease;
+            will-change: width, height, transform, border-radius;
+            z-index: 9999;
+            overflow: hidden;
+        }
+
+        #dynamic-island:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            background: rgba(40, 40, 40, 0.85);
+        }
+
+        #dynamic-island.is-expanded { 
+            width: 360px; 
+            height: 110px; /* 加高以容納進度條 */
+            border-radius: 32px; /* 從 24px 平滑過渡到 32px，完美解決掉幀變方問題 */
+            background: rgba(24, 24, 24, 0.95);
+            border-color: rgba(29, 185, 84, 0.4);
+            box-shadow: 0 30px 60px -15px rgba(29, 185, 84, 0.15), 0 0 20px rgba(29, 185, 84, 0.1), inset 0 1px 0 rgba(255,255,255,0.1);
+        }
+
+        #island-glow {
+            position: absolute; inset: 0; border-radius: inherit;
+            box-shadow: 0 0 40px 10px rgba(29, 185, 84, 0); opacity: 0; transition: opacity 0.8s ease; z-index: -1; pointer-events: none;
+        }
+        #dynamic-island.is-playing #island-glow {
+            opacity: 1; animation: island-pulse 3s infinite alternate ease-in-out;
+        }
+        @keyframes island-pulse {
+            0% { box-shadow: 0 0 30px 5px rgba(29, 185, 84, 0.05); }
+            100% { box-shadow: 0 0 50px 15px rgba(29, 185, 84, 0.2); }
+        }
+
+        #island-collapsed {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between;
+            padding: 0 16px 0 8px; transition: opacity 0.3s ease-out, transform 0.5s var(--island-spring);
+            will-change: opacity, transform; opacity: 1; transform: translateY(0); pointer-events: none;
+        }
+        #dynamic-island.is-expanded #island-collapsed { opacity: 0; transform: translateY(-20px); }
+
+        #island-expanded {
+            position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
+            padding: 16px; transition: opacity 0.4s ease 0.2s, transform 0.5s var(--island-spring) 0.1s;
+            will-change: opacity, transform; opacity: 0; transform: translateY(20px); pointer-events: none;
+        }
+        #dynamic-island.is-expanded #island-expanded { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+        /* --- 2. 統整游標與滾動動畫 (Spotify 風格) --- */
+        #scroll-progress { 
+            position: fixed; top: 0; left: 0; height: 3px; background: #1DB954; 
+            width: 0%; z-index: 9999; box-shadow: 0 0 10px rgba(29, 185, 84, 0.5); will-change: width; 
+        }
+        .cursor-dot, .cursor-outline { 
+            position: fixed; top: 0; left: 0; pointer-events: none; z-index: 10000; 
+            will-change: transform, width, height, background-color, border-color; 
+        }
+        .cursor-dot { 
+            width: 8px; height: 8px; background-color: #1DB954; box-shadow: 0 0 10px rgba(29, 185, 84, 0.8); 
+            transition: width 0.3s var(--apple-ease), height 0.3s var(--apple-ease), background-color 0.3s ease; 
+        }
+        .cursor-outline { 
+            width: 40px; height: 40px; border: 1px solid rgba(29, 185, 84, 0.3); border-radius: 50%;
+            transition: width 0.3s var(--apple-ease), height 0.3s var(--apple-ease), background-color 0.3s ease, border-color 0.3s ease; 
+        }
+        .cursor-hover .cursor-dot { background-color: transparent; }
+        .cursor-hover .cursor-outline { 
+            width: 60px; height: 60px; background-color: rgba(29, 185, 84, 0.1); border-color: #1DB954; 
+            backdrop-filter: blur(2px); box-shadow: 0 0 15px rgba(29, 185, 84, 0.2); 
+        }
+
+        /* --- 3. 全局 Spotify 美學卡片 --- */
+        .reveal { 
+            opacity: 0; transform: translateY(40px) scale(0.98) translateZ(0); 
+            transition: opacity 1s var(--apple-ease), transform 1s var(--apple-ease); 
+            will-change: opacity, transform; 
+        }
+        .reveal.active { opacity: 1; transform: translateY(0) scale(1) translateZ(0); }
+        
+        .spotify-card {
+            position: relative; overflow: hidden; border-radius: 24px; background: #121212; 
+            transition: background 0.3s ease, transform 0.3s ease;
+            will-change: transform, background;
+            padding: 24px;
+        }
+        .spotify-card:hover { background: #1f1f1f; }
+        
+        /* Spotify 招牌懸浮播放鍵 */
+        .play-btn-overlay {
+            position: absolute; bottom: 20px; right: 20px; width: 48px; height: 48px;
+            background-color: #1DB954; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            opacity: 0; transform: translateY(10px); transition: all 0.3s var(--apple-ease);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.3); z-index: 20;
+        }
+        .spotify-card:hover .play-btn-overlay { opacity: 1; transform: translateY(0); }
+        .play-btn-overlay:hover { transform: scale(1.05) !important; background-color: #1ed760; }
+        
+        @keyframes float { 0% { transform: translateY(0px) rotate(0deg); } 100% { transform: translateY(-10px) rotate(5deg); } }
+        
+        #network-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -10; pointer-events: none; opacity: 0.3; }
+        .magnetic-wrap { display: inline-block; padding: 20px; margin: -20px; }
+        
+        @keyframes wave { 0%, 100% { transform: scaleY(0.2); } 50% { transform: scaleY(1); } }
+        .wave-bar { animation: wave 1.2s ease-in-out infinite; transform-origin: bottom; }
+        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-spin-slow { animation: spin-slow 5s linear infinite; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="relative font-sans antialiased pt-10 selection:bg-spotify selection:text-black">
+
+    <div id="scroll-progress"></div>
+    <div class="cursor-dot" id="cursor-dot"></div>
+    <div class="cursor-outline" id="cursor-outline"></div>
+    <canvas id="network-canvas"></canvas>
+    
+    <!-- 環境沉浸光暈 (綠色系) -->
+    <div class="fixed top-[-20%] left-[-10%] w-[60%] h-[60%] bg-[#1DB954] rounded-full blur-[180px] opacity-[0.08] pointer-events-none -z-20"></div>
+    <div class="fixed bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-[#166534] rounded-full blur-[150px] opacity-[0.1] pointer-events-none -z-20"></div>
+
+    <audio id="bg-audio" src="https://streams.ilovemusic.de/iloveradio17.mp3" crossorigin="anonymous" preload="none"></audio>
+
+    <!-- 沉浸式音樂靈動島 (Floating Media Capsule) 獨立置底 -->
+    <div id="dynamic-island" class="cursor-pointer hover-target group shadow-2xl">
+        <div id="island-glow"></div>
+        
+        <!-- 收合狀態 -->
+        <div id="island-collapsed">
+            <div class="flex items-center gap-3">
+                <div class="relative w-8 h-8 rounded-full overflow-hidden border border-white/10 shadow-[0_0_15px_rgba(0,0,0,0.8)]">
+                    <img src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=100&auto=format&fit=crop" class="w-full h-full object-cover cover-art-spin animate-spin-slow" style="animation-play-state: paused;" alt="cover">
+                    <div class="absolute inset-0 bg-black/10 rounded-full border border-white/5"></div>
+                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-black rounded-full border border-gray-600 shadow-inner"></div> 
+                </div>
+                <span class="text-white/90 text-sm font-bold font-sans tracking-wide">Spotify</span>
+            </div>
+            <div class="flex gap-[3px] h-3.5 items-end">
+                <div class="w-[3px] bg-spotify rounded-full h-[40%] wave-bar" style="animation-delay: 0.0s"></div>
+                <div class="w-[3px] bg-spotify rounded-full h-[80%] wave-bar" style="animation-delay: -0.2s"></div>
+                <div class="w-[3px] bg-spotify rounded-full h-[60%] wave-bar" style="animation-delay: -0.4s"></div>
+                <div class="w-[3px] bg-spotify rounded-full h-[100%] wave-bar" style="animation-delay: -0.6s"></div>
+            </div>
+        </div>
+
+        <!-- 展開狀態 -->
+        <div id="island-expanded">
+            <div class="flex items-center justify-between w-full mb-3">
+                <div class="flex items-center gap-3">
+                    <div class="relative w-12 h-12 rounded-lg overflow-hidden shadow-lg border border-white/10 group-hover:border-spotify/30 transition-colors duration-500">
+                        <img src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=200&auto=format&fit=crop" class="w-full h-full object-cover cover-art-spin animate-spin-slow" style="animation-play-state: paused;" alt="Album Cover">
+                    </div>
+                    <div class="flex flex-col text-left justify-center">
+                        <span class="text-white text-sm font-bold leading-tight truncate w-28 tracking-tight">Lofi Coding</span>
+                        <span class="text-spotify-gray text-xs font-medium leading-tight mt-1">Focus Radio</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button class="text-spotify-gray hover:text-white transition-colors p-2 rounded-full hover:bg-white/10" id="prev-btn">
+                        <i data-lucide="skip-back" class="w-4 h-4 fill-current"></i>
+                    </button>
+                    <button id="play-pause-btn" class="w-10 h-10 flex items-center justify-center bg-white text-black hover:scale-105 active:scale-95 transition-all duration-300 rounded-full shadow-lg">
+                        <i data-lucide="play" id="play-icon" class="w-5 h-5 fill-current ml-0.5"></i>
+                        <i data-lucide="pause" id="pause-icon" class="w-5 h-5 fill-current hidden"></i>
+                        <i data-lucide="loader-2" id="loading-icon" class="w-5 h-5 animate-spin hidden text-spotify"></i>
+                    </button>
+                    <button class="text-spotify-gray hover:text-white transition-colors p-2 rounded-full hover:bg-white/10" id="next-btn">
+                        <i data-lucide="skip-forward" class="w-4 h-4 fill-current"></i>
+                    </button>
+                </div>
+            </div>
+            <!-- 音樂進度條 -->
+            <div class="w-full h-1 bg-white/20 rounded-full overflow-hidden flex items-center group/progress cursor-pointer">
+                <div id="island-progress" class="h-full bg-white group-hover/progress:bg-spotify transition-colors w-[0%] relative"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navbar -->
+    <nav class="fixed top-0 w-full z-40 backdrop-blur-xl bg-black/60 border-b border-white/5 transition-all">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center relative">
+            <div class="flex items-center relative h-full">
+                <div class="text-2xl font-bold tracking-tighter font-syne z-50 text-white cursor-pointer hover:text-spotify transition-colors hover-target">
+                    JACK<span class="text-spotify">.</span>
+                </div>
+            </div>
+
+            <div class="hidden md:flex items-center space-x-8 text-sm text-spotify-gray z-50 font-medium">
+                <a href="#about" class="hover:text-white transition-all hover-target">01. About</a>
+                <a href="#skills" class="hover:text-white transition-all hover-target">02. Skills</a>
+                <a href="#projects" class="hover:text-white transition-all hover-target">03. Works</a>
+                <a href="#timeline" class="hover:text-white transition-all hover-target">04. Journey</a>
+                <div class="magnetic-wrap hover-target">
+                    <a href="mailto:jack@email.com" class="magnetic-btn inline-block px-6 py-2.5 text-black font-bold bg-white rounded-full hover:bg-spotify hover:scale-105 transition-all duration-300">
+                        Connect
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 1. Hero Section -->
+    <section class="relative pt-32 pb-24 px-6 max-w-6xl mx-auto flex flex-col items-center justify-center text-center min-h-[95vh] reveal">
+        <div class="inline-block px-4 py-1.5 mb-8 rounded-full border border-white/10 bg-white/5 text-white text-xs font-bold tracking-widest uppercase shadow-lg backdrop-blur-sm">
+            <span class="text-spotify mr-2">●</span> System Ready
+        </div>
+        
+        <h1 class="text-[5rem] md:text-[8rem] font-bold mb-2 leading-none tracking-tighter font-syne hover-target transition-transform duration-500 hover:scale-[1.02]">
+            JACK CHANG
+        </h1>
+        
+        <div class="text-2xl md:text-4xl font-bold mb-8 font-syne h-[60px] md:h-[80px] text-spotify">
+            <span id="typed-output"></span>
+        </div>
+
+        <p class="text-spotify-gray text-lg md:text-xl max-w-2xl mx-auto mb-12 font-medium">
+            在代碼與創新的交匯處構築世界。專注於前端開發、演算法優化與深度學習解決方案。
+        </p>
+
+        <div class="flex gap-4">
+            <div class="magnetic-wrap hover-target">
+                <a href="#about" class="magnetic-btn inline-flex items-center justify-center px-8 py-4 bg-spotify text-black font-bold rounded-full hover:scale-105 transition-all duration-300">
+                    Explore DB
+                </a>
+            </div>
+            <div class="magnetic-wrap hover-target">
+                <a href="#game" class="magnetic-btn inline-flex items-center justify-center px-8 py-4 border border-white/30 text-white font-bold rounded-full hover:border-white hover:bg-white/10 hover:scale-105 transition-all duration-300">
+                    Play Minigame
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 關於我 -->
+    <section id="about" class="py-24 px-6 max-w-6xl mx-auto scroll-mt-20 border-t border-white/10">
+        <div class="reveal grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+            <div class="spotify-card relative w-full aspect-square md:aspect-[4/5] hover-target cursor-pointer group hover:-translate-y-2 modal-card p-0" 
+                 data-tilt data-tilt-max="5" data-tilt-speed="400" data-tilt-glare="true" data-tilt-max-glare="0.2"
+                 data-tag="Artist" data-title="Jack Chang" 
+                 data-img="https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=800&auto=format&fit=crop"
+                 data-desc="我是一名熱愛解題與開發的軟體工程師。平常除了寫扣，最喜歡研究系統底層架構與效能優化。<br><br><span class='text-white mt-4 inline-block font-bold'>開發哲學：</span><br>- Keep It Simple, Stupid (KISS)<br>- 把 Bug 當作系統進化的養分<br>- 寫出連三個月後的自己都看得懂的代碼">
+                
+                <img src="https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=800&auto=format&fit=crop" alt="Jack Chang" class="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-700">
+                <div class="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-90"></div>
+                
+                <div class="play-btn-overlay">
+                    <i data-lucide="play" class="text-black fill-current ml-1 w-6 h-6"></i>
+                </div>
+
+                <div class="absolute bottom-8 left-8">
+                    <p class="text-white text-3xl font-bold font-syne mb-1">Jack Chang</p>
+                    <p class="text-spotify-gray text-sm flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-spotify animate-pulse"></span> Online Artist
+                    </p>
+                </div>
+            </div>
+            
+            <div class="space-y-6">
+                <h2 class="text-3xl font-bold font-syne text-white">WHO AM I ?</h2>
+                <div class="space-y-4 text-spotify-gray leading-relaxed text-lg font-medium">
+                    <p>表面上，我是個每天早起對抗睡意的高中生；背地裡，我是個把 <span class="text-white font-bold">Bug 寫成 Feature</span> 的代碼魔術師。</p>
+                    <p>主要靠著 <strong class="text-white">咖啡因、Stack Overflow 和無盡的求知慾</strong> 存活在地球。</p>
+                    
+                    <div class="mt-8">
+                        <h4 class="text-white font-bold mb-4">Developer Stats</h4>
+                        <ul class="space-y-4">
+                            <li>
+                                <div class="flex justify-between text-sm mb-1 text-spotify-gray"><span>寫 Code 速度</span> <span>80%</span></div>
+                                <div class="w-full bg-[#2a2a2a] h-1.5 rounded-full overflow-hidden"><div class="bg-spotify w-[80%] h-full rounded-full"></div></div>
+                            </li>
+                            <li>
+                                <div class="flex justify-between text-sm mb-1 text-spotify-gray"><span>找 Bug 視力</span> <span>95%</span></div>
+                                <div class="w-full bg-[#2a2a2a] h-1.5 rounded-full overflow-hidden"><div class="bg-spotify w-[95%] h-full rounded-full"></div></div>
+                            </li>
+                            <li>
+                                <div class="flex justify-between text-sm mb-1 text-spotify-gray"><span>準時睡覺</span> <span class="text-red-400">10%</span></div>
+                                <div class="w-full bg-[#2a2a2a] h-1.5 rounded-full overflow-hidden"><div class="bg-red-500 w-[10%] h-full rounded-full animate-pulse"></div></div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. 技術卡牌 -->
+    <section id="skills" class="py-24 px-6 max-w-6xl mx-auto scroll-mt-20 border-t border-white/10">
+        <div class="reveal text-center mb-16">
+            <h2 class="text-4xl font-bold font-syne text-white mb-4">Combat Deck</h2>
+            <p class="text-spotify-gray">我的核心技術棧。捨棄無聊的條列式，直接亮出我的播放清單。</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="reveal spotify-card hover-target group cursor-pointer modal-card" 
+                 data-tilt data-tilt-max="5" data-tilt-speed="400"
+                 data-tag="Playlist" data-title="Frontend Mage" data-icon="layout"
+                 data-desc="專注於構建極致流暢的使用者體驗與現代化 UI。<br><br><span class='text-white mt-4 inline-block font-bold'>核心技能：</span><br>- React.js, Next.js (App Router)<br>- TailwindCSS, Framer Motion<br>- Web Vitals 優化">
+                <div class="play-btn-overlay"><i data-lucide="play" class="text-black fill-current ml-1 w-6 h-6"></i></div>
+                <div class="flex justify-between items-start mb-6">
+                    <div class="w-16 h-16 bg-[#282828] rounded-xl flex items-center justify-center group-hover:bg-white/10 transition-colors">
+                        <i data-lucide="layout" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <span class="text-xs font-bold bg-white/10 text-white px-3 py-1 rounded-full">3:42</span>
+                </div>
+                <h3 class="font-bold text-xl text-white mb-2">Frontend Mage</h3>
+                <p class="text-sm text-spotify-gray line-clamp-2">React, Next.js, TailwindCSS, and pixel-perfect centering.</p>
+            </div>
+
+            <div class="reveal spotify-card hover-target group cursor-pointer modal-card" style="transition-delay: 100ms;"
+                 data-tilt data-tilt-max="5" data-tilt-speed="400"
+                 data-tag="Playlist" data-title="AI Summoner" data-icon="brain-circuit"
+                 data-desc="能將龐大的數據轉化為有價值的智慧模型，並成功部署於邊緣設備。<br><br><span class='text-white mt-4 inline-block font-bold'>核心技能：</span><br>- PyTorch, TensorFlow<br>- OpenCV, YOLOv8 模型微調<br>- TensorRT 部署加速">
+                <div class="play-btn-overlay"><i data-lucide="play" class="text-black fill-current ml-1 w-6 h-6"></i></div>
+                <div class="flex justify-between items-start mb-6">
+                    <div class="w-16 h-16 bg-[#282828] rounded-xl flex items-center justify-center group-hover:bg-white/10 transition-colors">
+                        <i data-lucide="brain-circuit" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <span class="text-xs font-bold bg-white/10 text-white px-3 py-1 rounded-full">4:20</span>
+                </div>
+                <h3 class="font-bold text-xl text-white mb-2">AI Summoner</h3>
+                <p class="text-sm text-spotify-gray line-clamp-2">PyTorch, TensorFlow, Computer Vision models training.</p>
+            </div>
+
+            <div class="reveal spotify-card hover-target group cursor-pointer modal-card" style="transition-delay: 200ms;"
+                 data-tilt data-tilt-max="5" data-tilt-speed="400"
+                 data-tag="Playlist" data-title="Backend Knight" data-icon="server"
+                 data-desc="打造穩如泰山的後端伺服器與 API 架構。<br><br><span class='text-white mt-4 inline-block font-bold'>核心技能：</span><br>- Node.js, Express.js<br>- PostgreSQL, MongoDB<br>- Docker 容器化, CI/CD">
+                <div class="play-btn-overlay"><i data-lucide="play" class="text-black fill-current ml-1 w-6 h-6"></i></div>
+                <div class="flex justify-between items-start mb-6">
+                    <div class="w-16 h-16 bg-[#282828] rounded-xl flex items-center justify-center group-hover:bg-white/10 transition-colors">
+                        <i data-lucide="server" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <span class="text-xs font-bold bg-white/10 text-white px-3 py-1 rounded-full">2:55</span>
+                </div>
+                <h3 class="font-bold text-xl text-white mb-2">Backend Knight</h3>
+                <p class="text-sm text-spotify-gray line-clamp-2">Node.js, Databases, Docker and server protection.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. 專案展示 Bento Grid -->
+    <section id="projects" class="py-24 px-6 max-w-6xl mx-auto scroll-mt-20 border-t border-white/10">
+        <div class="reveal mb-10">
+            <h2 class="text-4xl font-bold font-syne text-white">Featured Repos.</h2>
+            <p class="text-spotify-gray mt-2">熱門發行作品集</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 auto-rows-[280px]">
+            
+            <div class="md:col-span-2 md:row-span-2 group spotify-card p-0 flex flex-col justify-end hover-target cursor-pointer hover:-translate-y-2 modal-card relative" 
+                 data-tilt data-tilt-max="2" data-tilt-speed="400"
+                 data-tag="Single" data-title="全國科展：AI 視覺辨識系統" data-icon="microscope"
+                 data-desc="解決醫療或工業上即時邊緣運算需求的計算機視覺專案。<br><br><span class='text-white mt-4 inline-block font-bold'>成果：</span><br>- 收集並標註了超過 10,000 張影像<br>- YOLOv8 架構，辨識延遲降至 15ms<br>- 榮獲全國科展特優">
+                <img src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=800&auto=format&fit=crop" class="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-60 transition-opacity duration-700">
+                <div class="absolute inset-0 bg-gradient-to-t from-[#121212] via-[#121212]/60 to-transparent"></div>
+                <div class="play-btn-overlay"><i data-lucide="play" class="text-black fill-current ml-1 w-6 h-6"></i></div>
+                
+                <div class="relative z-10 p-8">
+                    <span class="inline-block px-2 py-1 bg-white text-black text-[10px] font-bold uppercase rounded mb-3">Award Winner</span>
+                    <h3 class="text-3xl font-bold mb-2 text-white">全國科展：AI 視覺辨識系統</h3>
+                    <p class="text-spotify-gray max-w-md text-base mb-4">自行訓練的輕量級神經網路模型，邊緣設備提升 30% 效率，榮獲特優。</p>
+                </div>
+            </div>
+
+            <div class="md:col-span-1 md:row-span-1 group spotify-card flex flex-col justify-center hover-target cursor-pointer hover:-translate-y-2 modal-card" 
+                 data-tilt data-tilt-max="5"
+                 data-tag="EP" data-title="Top 1% APCS 程式檢定" data-icon="trophy"
+                 data-desc="在進階程式設計檢定 (APCS) 中取得全國前 1%。<br><br><span class='text-white mt-4 inline-block font-bold'>演算法精通：</span><br>- 動態規劃 (DP)<br>- 圖論演算法 (Graph Theory)<br>- 資料結構實作">
+                <div class="play-btn-overlay scale-75 right-4 bottom-4"><i data-lucide="play" class="text-black fill-current ml-1 w-5 h-5"></i></div>
+                <i data-lucide="trophy" class="text-white mb-4 w-10 h-10 opacity-50"></i>
+                <div class="text-3xl font-bold mb-1 text-white">Top 1%</div>
+                <p class="text-spotify-gray text-sm">APCS 程式檢定 最高級距</p>
+            </div>
+
+            <div class="md:col-span-1 md:row-span-1 group spotify-card flex flex-col justify-center hover-target cursor-pointer hover:-translate-y-2 modal-card" 
+                 data-tilt data-tilt-max="5"
+                 data-tag="Live" data-title="資訊研究社 社長" data-icon="users"
+                 data-desc="不只自己寫 Code，更致力於推廣程式教育與開源精神。<br><br><span class='text-white mt-4 inline-block font-bold'>貢獻：</span><br>- 教授 Python 基礎與網頁開發<br>- 主辦跨校百人學生黑客松<br>- 帶領學弟妹完成開源專案">
+                <div class="play-btn-overlay scale-75 right-4 bottom-4"><i data-lucide="play" class="text-black fill-current ml-1 w-5 h-5"></i></div>
+                <i data-lucide="users" class="text-white mb-4 w-10 h-10 opacity-50"></i>
+                <div class="text-2xl font-bold mb-1 text-white">資訊研究社</div>
+                <p class="text-spotify-gray text-sm">President. 帶領 50+ 探索開發。</p>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- 5. 學習進程 Timeline (Spotify Progress Bar 風格) -->
+    <section id="timeline" class="py-32 px-6 max-w-5xl mx-auto scroll-mt-20 border-t border-white/10 relative">
+        <div class="reveal text-center mb-20">
+            <h2 class="text-4xl font-bold font-syne text-white mb-4">Evolution Line</h2>
+            <p class="text-spotify-gray">從寫下第一行 Hello World 到現在的軌跡。</p>
+        </div>
+
+        <div class="relative w-full py-10">
+            <!-- 灰色背景槽 -->
+            <div class="absolute left-[24px] md:left-1/2 top-0 bottom-0 w-[4px] rounded-full transform md:-translate-x-1/2 bg-[#2a2a2a] z-0"></div>
+            <!-- 綠色進度條 -->
+            <div class="absolute left-[24px] md:left-1/2 top-0 bottom-0 w-[4px] rounded-full transform md:-translate-x-1/2 z-0">
+                <div id="timeline-scroll-line" class="w-full bg-spotify h-0 shadow-[0_0_15px_rgba(29,185,84,0.5)] rounded-full" style="will-change: height;"></div>
+            </div>
+
+            <!-- Timeline Card 1 -->
+            <div class="reveal flex flex-col md:flex-row justify-between items-center w-full mb-16 relative pl-16 md:pl-0">
+                <div class="w-full md:w-[45%] md:pr-10 text-left md:text-right">
+                    <div class="spotify-card p-6 text-left hover-target inline-block w-full cursor-pointer group hover:-translate-y-2 modal-card" 
+                         data-tilt data-tilt-max="5" data-tag="2023.09" data-title="Hello, World!" data-desc="那是一個平凡的下午，我第一次在終端機輸入了 <code>print('Hello, World!')</code>。<br>這不僅僅是一行代碼，而是我與數位世界建立連結的起點。">
+                        <div class="play-btn-overlay scale-75 right-4 bottom-4"><i data-lucide="play" class="text-black fill-current ml-1 w-5 h-5"></i></div>
+                        <div class="text-spotify-gray text-sm mb-2 font-bold">2023.09</div>
+                        <h4 class="text-xl font-bold text-white mb-2">Hello, World!</h4>
+                        <p class="text-spotify-gray text-sm">第一次在終端機印出文字，打開了新世界的大門。</p>
+                    </div>
+                </div>
+                <div class="timeline-orb absolute left-[24px] md:left-1/2 transform -translate-x-1/2 w-5 h-5 rounded-full bg-[#121212] border-[4px] border-[#2a2a2a] z-10 transition-all duration-300" data-active-border="border-spotify"></div>
+                <div class="w-full md:w-[45%] hidden md:block"></div>
+            </div>
+
+            <!-- Timeline Card 2 -->
+            <div class="reveal flex flex-col md:flex-row justify-between items-center w-full mb-16 relative pl-16 md:pl-0">
+                <div class="w-full md:w-[45%] hidden md:block"></div>
+                <div class="timeline-orb absolute left-[24px] md:left-1/2 transform -translate-x-1/2 w-5 h-5 rounded-full bg-[#121212] border-[4px] border-[#2a2a2a] z-10 transition-all duration-300" data-active-border="border-spotify"></div>
+                <div class="w-full md:w-[45%] md:pl-10 text-left">
+                    <div class="spotify-card p-6 text-left hover-target inline-block w-full cursor-pointer group hover:-translate-y-2 modal-card" 
+                         data-tilt data-tilt-max="5" data-tag="2024.05" data-title="Hackathon Champion" data-desc="與團隊在 48 小時的高壓下，完成了從發想到原型的極限開發。<br>- 擔任隊長主導架構<br>- 喝了 12 罐能量飲料">
+                        <div class="play-btn-overlay scale-75 right-4 bottom-4"><i data-lucide="play" class="text-black fill-current ml-1 w-5 h-5"></i></div>
+                        <div class="text-spotify-gray text-sm mb-2 font-bold">2024.05</div>
+                        <h4 class="text-xl font-bold text-white mb-2">Hackathon Champion</h4>
+                        <p class="text-spotify-gray text-sm">首次以隊長身分參加全國黑客松，48小時未闔眼完成專案。</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timeline Card 3 -->
+            <div class="reveal flex flex-col md:flex-row justify-between items-center w-full relative pl-16 md:pl-0">
+                <div class="w-full md:w-[45%] md:pr-10 text-left md:text-right">
+                    <div class="spotify-card p-6 text-left hover-target inline-block w-full cursor-pointer group hover:-translate-y-2 modal-card" 
+                         data-tilt data-tilt-max="5" data-tag="Future" data-title="Deep Learning & Web3" data-desc="探索技術的下一個邊界。<br>目標將 AI 模型無縫整合至前端應用，創造真正能改變生活的產品。">
+                        <div class="play-btn-overlay scale-75 right-4 bottom-4"><i data-lucide="play" class="text-black fill-current ml-1 w-5 h-5"></i></div>
+                        <div class="text-spotify-gray text-sm mb-2 font-bold">2025 - Future</div>
+                        <h4 class="text-xl font-bold text-white mb-2">Deep Learning & Web3</h4>
+                        <p class="text-spotify-gray text-sm">目標將 AI 模型無縫整合至前端應用。</p>
+                    </div>
+                </div>
+                <div class="timeline-orb absolute left-[24px] md:left-1/2 transform -translate-x-1/2 w-5 h-5 rounded-full bg-[#121212] border-[4px] border-[#2a2a2a] z-10 transition-all duration-300" data-active-border="border-white"></div>
+                <div class="w-full md:w-[45%] hidden md:block"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. Terminal 打 Bug 小遊戲 (Spotify 配色版) -->
+    <section id="game" class="py-32 px-6 max-w-4xl mx-auto scroll-mt-20 border-t border-white/10 pb-48">
+        <div class="reveal">
+            <h2 class="text-3xl font-bold mb-4 font-syne text-white">Developer Console.</h2>
+            <p class="text-spotify-gray mb-8">專案即將上線，但系統裡爬滿了 Bug！請幫我在 15 秒內消滅它們。</p>
+
+            <div class="bg-[#121212] border border-white/10 rounded-2xl overflow-hidden shadow-2xl relative">
+                <div class="bg-[#181818] px-4 py-3 flex items-center gap-2 border-b border-white/5">
+                    <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-spotify"></div>
+                    <div class="mx-auto text-xs text-spotify-gray font-mono">jack@spotify-env: ~/production</div>
+                </div>
+                
+                <div id="game-board" class="p-6 h-[400px] relative font-mono text-sm text-spotify overflow-hidden">
+                    <div id="game-start-screen" class="absolute inset-0 flex flex-col items-center justify-center bg-[#121212]/90 z-10 backdrop-blur-sm">
+                        <button id="start-game-btn" class="hover-target px-8 py-4 bg-white text-black font-bold hover:bg-spotify hover:scale-105 transition-all rounded-full shadow-lg">Start Debugging</button>
+                    </div>
+                    
+                    <div class="flex justify-between items-center mb-4 text-spotify-gray border-b border-white/10 pb-2">
+                        <div>Score: <span id="score-display" class="text-white text-xl font-bold">0</span></div>
+                        <div>Time: <span id="time-display" class="text-white text-xl font-bold">15</span>s</div>
+                    </div>
+                    
+                    <div id="bug-container" class="absolute top-16 left-0 w-full h-[300px]"></div>
+
+                    <div id="game-over-screen" class="absolute inset-0 flex-col items-center justify-center bg-[#121212]/95 z-20 hidden backdrop-blur-md">
+                        <h3 class="text-4xl text-white font-bold mb-4 font-syne">System Halted.</h3>
+                        <p id="final-message" class="text-spotify-gray mb-8 text-center px-4 text-lg font-sans"></p>
+                        <button id="restart-game-btn" class="hover-target px-8 py-3 bg-white text-black font-bold hover:bg-spotify transition-all rounded-full shadow-lg hover:scale-105">
+                            Restart Server
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ★ 全域通用解密彈窗 (改版為 Spotify 歌詞/全螢幕播放介面) ★ -->
+    <div id="universal-modal" class="fixed inset-0 z-[200] flex items-center justify-center opacity-0 pointer-events-none backdrop-blur-2xl bg-black/80 p-4 md:p-6" style="transition: opacity 0.4s ease; will-change: opacity;">
+        <div class="relative w-full max-w-xl bg-[#121212] border border-white/10 rounded-3xl overflow-hidden shadow-2xl transform translate-y-10" id="universal-modal-content" style="transition: transform 0.5s var(--island-spring); will-change: transform;">
+            
+            <button class="modal-close-btn absolute top-6 right-6 z-20 p-2 bg-black/40 rounded-full text-spotify-gray hover:text-white hover:bg-black/80 transition-all hover-target">
+                <i data-lucide="chevron-down" class="w-6 h-6 pointer-events-none"></i>
+            </button>
+            
+            <div id="umodal-header" class="h-64 w-full relative bg-[#181818] flex items-center justify-center hidden shrink-0 overflow-hidden p-8">
+                <img id="umodal-img" src="" class="w-48 h-48 object-cover rounded-xl shadow-2xl hidden transition-transform duration-700 hover:scale-105">
+                <div id="umodal-icon-container" class="relative z-10 hidden"></div>
+            </div>
+            
+            <div class="p-8 overflow-y-auto no-scrollbar max-h-[50vh]">
+                <div id="umodal-tag" class="inline-block px-2 py-1 bg-white text-black text-[10px] font-bold uppercase rounded mb-3 hidden"></div>
+                <h3 id="umodal-title" class="text-3xl font-bold text-white mb-6 font-syne tracking-tight"></h3>
+                <div id="umodal-desc" class="text-spotify-gray text-base leading-relaxed space-y-4"></div>
+                
+                <!-- 裝飾用進度條 -->
+                <div class="mt-8 pt-6 border-t border-white/10">
+                    <div class="w-full h-1.5 bg-[#2a2a2a] rounded-full overflow-hidden">
+                        <div class="w-1/3 h-full bg-white rounded-full"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-spotify-gray mt-2 font-mono">
+                        <span>1:05</span>
+                        <span>3:42</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // 核心渲染數據
+        let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+        let outlineX = mouseX, outlineY = mouseY;
+        let targetScroll = 0, currentScroll = 0;
+        let targetTimelineHeight = 0, currentTimelineHeight = 0;
+        const cursorDot = document.getElementById('cursor-dot');
+        const cursorOutline = document.getElementById('cursor-outline');
+        const scrollProgress = document.getElementById('scroll-progress');
+        const scrollLine = document.getElementById('timeline-scroll-line');
+
+        // 滑鼠捕捉
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX; mouseY = e.clientY;
+            cursorDot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
+        });
+
+        // 滾動捕捉
+        window.addEventListener('scroll', () => {
+            const winScroll = document.documentElement.scrollTop || document.body.scrollTop;
+            const totalHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+            targetScroll = (winScroll / totalHeight) * 100;
+
+            const timelineSection = document.getElementById('timeline');
+            if (timelineSection) {
+                const rect = timelineSection.getBoundingClientRect();
+                const winHeight = window.innerHeight;
+                const startPoint = winHeight * 0.7;
+                const endPoint = winHeight * 0.2 - rect.height;
+                let progress = Math.max(0, Math.min(1, (startPoint - rect.top) / (startPoint - endPoint)));
+                targetTimelineHeight = progress * 100;
+
+                document.querySelectorAll('.timeline-orb').forEach(orb => {
+                    if (orb.getBoundingClientRect().top < winHeight * 0.65) {
+                        orb.classList.replace('border-[#2a2a2a]', orb.dataset.activeBorder); 
+                        orb.classList.add('bg-white');
+                    } else {
+                        orb.classList.replace(orb.dataset.activeBorder, 'border-[#2a2a2a]'); 
+                        orb.classList.remove('bg-white');
+                    }
+                });
+            }
+        });
+
+        function renderLoop() {
+            outlineX += (mouseX - outlineX) * 0.15; 
+            outlineY += (mouseY - outlineY) * 0.15;
+            cursorOutline.style.transform = `translate3d(${outlineX}px, ${outlineY}px, 0) translate(-50%, -50%)`;
+
+            currentScroll += (targetScroll - currentScroll) * 0.12;
+            if (scrollProgress) scrollProgress.style.width = `${currentScroll}%`;
+
+            if (scrollLine) {
+                currentTimelineHeight += (targetTimelineHeight - currentTimelineHeight) * 0.12;
+                scrollLine.style.height = `${currentTimelineHeight}%`;
+            }
+            requestAnimationFrame(renderLoop);
+        }
+        renderLoop();
+
+        // 磁吸按鈕與懸停
+        document.querySelectorAll('.magnetic-wrap').forEach(wrap => {
+            const btn = wrap.querySelector('.magnetic-btn');
+            wrap.addEventListener('mousemove', (e) => {
+                const rect = wrap.getBoundingClientRect();
+                btn.style.transform = `translate3d(${(e.clientX - rect.left - rect.width / 2) * 0.3}px, ${(e.clientY - rect.top - rect.height / 2) * 0.3}px, 0) scale(1.05)`;
+            });
+            wrap.addEventListener('mouseleave', () => btn.style.transform = 'translate3d(0px, 0px, 0) scale(1)');
+        });
+        document.querySelectorAll('.hover-target, a, button, .spotify-card').forEach(target => {
+            target.addEventListener('mouseenter', () => document.body.classList.add('cursor-hover'));
+            target.addEventListener('mouseleave', () => document.body.classList.remove('cursor-hover'));
+        });
+
+        // 揭示動畫
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('active'); });
+        }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+        setTimeout(() => document.querySelector('.reveal').classList.add('active'), 100);
+
+        new Typed('#typed-output', {
+            strings:['A Digital Native.', 'An Algorithm Lover.', 'Frontend Explorer.', 'Jack Chang.'],
+            typeSpeed: 50, backSpeed: 30, backDelay: 1500, loop: true, cursorChar: '|',
+        });
+
+        // 全域 Modal
+        const toggleBodyScroll = (lock) => document.body.style.overflow = lock ? 'hidden' : 'auto';
+        function openUniversalModal() {
+            document.getElementById('universal-modal').classList.remove('opacity-0', 'pointer-events-none');
+            document.getElementById('universal-modal-content').classList.replace('translate-y-10', 'translate-y-0');
+            toggleBodyScroll(true);
+        }
+        function closeUniversalModal() {
+            document.getElementById('universal-modal').classList.add('opacity-0', 'pointer-events-none');
+            document.getElementById('universal-modal-content').classList.replace('translate-y-0', 'translate-y-10');
+            toggleBodyScroll(false);
+        }
+        document.querySelectorAll('.modal-close-btn').forEach(btn => btn.addEventListener('click', closeUniversalModal));
+        document.getElementById('universal-modal').addEventListener('click', (e) => { if (e.target.id === 'universal-modal') closeUniversalModal(); });
+        document.querySelectorAll('.modal-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                if(e.target.closest('a')) return;
+                document.getElementById('umodal-title').innerText = card.dataset.title || '';
+                document.getElementById('umodal-desc').innerHTML = card.dataset.desc || '';
+                const tagEl = document.getElementById('umodal-tag');
+                if(card.dataset.tag) { tagEl.innerText = card.dataset.tag; tagEl.classList.remove('hidden'); } else { tagEl.classList.add('hidden'); }
+                const headerEl = document.getElementById('umodal-header'), imgEl = document.getElementById('umodal-img'), iconContainer = document.getElementById('umodal-icon-container');
+                if(card.dataset.img || card.dataset.icon) {
+                    headerEl.classList.remove('hidden');
+                    if(card.dataset.img) { imgEl.src = card.dataset.img; imgEl.classList.remove('hidden'); } else { imgEl.classList.add('hidden'); }
+                    if(card.dataset.icon) { iconContainer.innerHTML = `<i data-lucide="${card.dataset.icon}" class="w-20 h-20 text-white opacity-50"></i>`; iconContainer.classList.remove('hidden'); lucide.createIcons(); } else { iconContainer.classList.add('hidden'); }
+                } else { headerEl.classList.add('hidden'); }
+                openUniversalModal();
+            });
+        });
+
+        // 打 Bug 遊戲
+        const gameBoard = document.getElementById('game-board'), bugContainer = document.getElementById('bug-container'), scoreDisplay = document.getElementById('score-display'), timeDisplay = document.getElementById('time-display');
+        let gameScore = 0, gameTime = 15, gameInterval, bugSpawner;
+        function startGame() {
+            gameScore = 0; gameTime = 15; scoreDisplay.innerText = gameScore; timeDisplay.innerText = gameTime;
+            bugContainer.innerHTML = ''; document.getElementById('game-start-screen').classList.add('hidden'); 
+            document.getElementById('game-over-screen').classList.add('hidden'); document.getElementById('game-over-screen').classList.remove('flex');
+            gameInterval = setInterval(() => { gameTime--; timeDisplay.innerText = gameTime; if (gameTime <= 0) endGame(); }, 1000);
+            bugSpawner = setInterval(spawnBug, 500); spawnBug();
+        }
+        function spawnBug() {
+            const bug = document.createElement('div'); bug.className = 'absolute text-2xl user-select-none cursor-pointer transition-transform hover:scale-125'; bug.innerText = '🐛';
+            bug.style.left = `${Math.random() * (bugContainer.clientWidth - 40)}px`; bug.style.top = `${Math.random() * (bugContainer.clientHeight - 40)}px`;
+            bug.style.animation = `float ${Math.random() * 2 + 0.5}s infinite alternate ease-in-out`;
+            bug.addEventListener('mousedown', (e) => {
+                e.stopPropagation(); if (bug.innerText === '💥') return;
+                bug.innerText = '💥'; gameScore++; scoreDisplay.innerText = gameScore;
+                setTimeout(() => bug.remove(), 200);
+            });
+            bugContainer.appendChild(bug); setTimeout(() => { if (bug && bug.innerText === '🐛') bug.remove(); }, Math.random() * 1500 + 1000);
+        }
+        function endGame() {
+            clearInterval(gameInterval); clearInterval(bugSpawner);
+            document.getElementById('game-over-screen').classList.remove('hidden'); document.getElementById('game-over-screen').classList.add('flex');
+            let msg = gameScore === 0 ? "連一個 Bug 都沒解掉...系統已崩潰 💥" : `你修復了 <span class="text-white font-bold text-2xl">${gameScore}</span> 個 Bug。Senior 工程師非你莫屬。`;
+            document.getElementById('final-message').innerHTML = msg;
+        }
+        document.getElementById('start-game-btn').addEventListener('click', startGame); document.getElementById('restart-game-btn').addEventListener('click', startGame);
+
+        // ★ 8. Spotify 靈動島互動邏輯 ★
+        const island = document.getElementById('dynamic-island');
+        const audio = document.getElementById('bg-audio');
+        const playBtn = document.getElementById('play-pause-btn');
+        let isExpanded = false, isPlaying = false;
+
+        // 點擊展開/收合
+        island.addEventListener('click', (e) => {
+            if (e.target.closest('button') || e.target.closest('a')) return; 
+            if (!isExpanded) {
+                isExpanded = true;
+                island.classList.add('is-expanded');
+            } else {
+                isExpanded = false;
+                island.classList.remove('is-expanded');
+            }
+        });
+        document.addEventListener('click', (e) => {
+            if (isExpanded && !island.contains(e.target)) {
+                isExpanded = false;
+                island.classList.remove('is-expanded');
+            }
+        });
+        
+        // 播放控制與真實進度條連動
+        audio.addEventListener('waiting', () => {
+            document.getElementById('play-icon').classList.add('hidden'); 
+            document.getElementById('pause-icon').classList.add('hidden'); 
+            document.getElementById('loading-icon').classList.remove('hidden');
+        });
+        audio.addEventListener('playing', () => {
+            document.getElementById('loading-icon').classList.add('hidden'); 
+            document.getElementById('play-icon').classList.add('hidden'); 
+            document.getElementById('pause-icon').classList.remove('hidden');
+            document.querySelectorAll('.cover-art-spin').forEach(el => el.style.animationPlayState = 'running');
+            island.classList.add('is-playing');
+        });
+        audio.addEventListener('timeupdate', () => {
+            if(audio.duration) {
+                const percent = (audio.currentTime / audio.duration) * 100;
+                document.getElementById('island-progress').style.width = `${percent}%`;
+            }
+        });
+        
+        playBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); 
+            if (isPlaying) {
+                audio.pause();
+                document.getElementById('play-icon').classList.remove('hidden'); 
+                document.getElementById('pause-icon').classList.add('hidden'); 
+                document.getElementById('loading-icon').classList.add('hidden');
+                document.querySelectorAll('.cover-art-spin').forEach(el => el.style.animationPlayState = 'paused');
+                island.classList.remove('is-playing');
+            } else { 
+                audio.play(); 
+                document.getElementById('play-icon').classList.add('hidden'); 
+                document.getElementById('loading-icon').classList.remove('hidden'); 
+            }
+            isPlaying = !isPlaying;
+        });
+        
+        // 模擬上一首/下一首按鈕動畫反饋
+        ['prev-btn', 'next-btn'].forEach(id => {
+            document.getElementById(id).addEventListener('click', (e) => {
+                e.stopPropagation();
+                const btn = e.currentTarget;
+                btn.style.transform = 'scale(0.8)';
+                setTimeout(() => btn.style.transform = 'scale(1)', 150);
+            });
+        });
+    </script>
+</body>
+</html>
